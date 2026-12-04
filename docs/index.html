@@ -102,6 +102,17 @@
   h1 .quiet { color: var(--mystery); }
   .lede { font-size: clamp(18px, 2.2vw, 21px); color: var(--soft); max-width: 36em; margin: 26px 0 0; }
 
+  /* The 3D figure: the same block, pulled apart into its layers. Desktop
+     only; on a phone the bar below tells the story by itself. */
+  .hero-art { display: none; }
+  @media (min-width: 960px) {
+    .hero-head { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 32px; align-items: center; }
+    .hero-head h1 { font-size: clamp(48px, 5.4vw, 64px); }
+    .hero-art { display: block; position: relative; height: 400px; margin: -24px -28px -24px 0; opacity: 0; transition: opacity .8s ease; }
+    .hero-art.ready { opacity: 1; }
+    .hero-art canvas { display: block; width: 100%; height: 100%; }
+  }
+
   /* The storage bar */
   .storage { min-width: 0; margin: 54px 0 0; background: var(--sheet); border: 1px solid var(--rule); border-radius: 18px; padding: 26px 26px 22px; }
   .storage-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin-bottom: 14px; }
@@ -139,6 +150,14 @@
     opacity: 0; animation: fade-in .5s ease forwards; animation-delay: calc(1.3s + var(--i) * 0.09s);
   }
   .parts i { width: 12px; height: 12px; border-radius: 3px; background: var(--c); transform: translateY(1px); }
+  /* The row the 3D figure points at. The tint sits on a layer of its own so
+     the row keeps its fade-in animation and its straight bottom rule. */
+  .parts li { position: relative; isolation: isolate; }
+  .parts li::before {
+    content: ""; position: absolute; inset: 0 -8px; z-index: -1; border-radius: 6px;
+    background: color-mix(in srgb, var(--c) 12%, transparent); opacity: 0; transition: opacity .2s ease;
+  }
+  .parts li.lit::before { opacity: 1; }
   .parts em { font-style: normal; color: var(--soft); font-size: 14px; }
   .parts b { font-weight: 600; }
   .note { color: var(--soft); font-size: 14px; margin: 16px 0 0; }
@@ -277,7 +296,7 @@
     .sysdata span, .parts li, .sysdata-tag .now, .sysdata-tag .was { animation-duration: 0s !important; animation-delay: 0s !important; }
   }
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://macos-sysdata.yigitech.dev/#website","url":"https://macos-sysdata.yigitech.dev/","name":"System Data Unpacked","inLanguage":"en","publisher":{"@id":"https://yigitech.dev/#person"}},{"@type":"Person","@id":"https://yigitech.dev/#person","name":"Yigit Can Polat","url":"https://yigitech.dev","sameAs":["https://x.com/yigitech","https://github.com/Jarvis322"]},{"@type":"SoftwareApplication","@id":"https://macos-sysdata.yigitech.dev/#app","name":"System Data Unpacked","alternateName":"macos-sysdata","description":"A free Mac app that opens macOS System Data and lets you delete it item by item, or shrink it without deleting anything, with every command shown first.","applicationCategory":"UtilitiesApplication","applicationSubCategory":"Disk cleanup","operatingSystem":"macOS 14 or later","softwareVersion":"1.13.4","url":"https://macos-sysdata.yigitech.dev/","downloadUrl":"https://github.com/Jarvis322/macos-sysdata/releases/latest/download/SystemDataUnpacked.dmg","installUrl":"https://github.com/Jarvis322/macos-sysdata/releases/latest/download/SystemDataUnpacked.dmg","releaseNotes":"https://github.com/Jarvis322/macos-sysdata/blob/main/CHANGELOG.md","softwareHelp":{"@type":"CreativeWork","url":"https://github.com/Jarvis322/macos-sysdata"},"isAccessibleForFree":true,"license":"https://github.com/Jarvis322/macos-sysdata/blob/main/LICENSE","image":"https://macos-sysdata.yigitech.dev/og.png","screenshot":{"@type":"ImageObject","url":"https://macos-sysdata.yigitech.dev/screenshot.png","width":920,"height":1280},"featureList":["Lists macOS System Data by category with real sizes","Labels every item Safe, Review or Manual","Shows every command before it runs","Shrinks folders that are only read with macOS file system compression, deleting nothing","Names every item in the delete confirmation","Frees an amount by selecting the least worrying items","Groups build output by project","Lists Ollama and Hugging Face models one by one","Optional Touch ID before a delete","Charts System Data over time"],"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@id":"https://yigitech.dev/#person"},"publisher":{"@id":"https://yigitech.dev/#person"},"sameAs":["https://github.com/Jarvis322/macos-sysdata"]},{"@type":"FAQPage","@id":"https://macos-sysdata.yigitech.dev/#faq","mainEntity":[{"@type":"Question","name":"What is System Data on a Mac?","acceptedAnswer":{"@type":"Answer","text":"System Data is the name Storage settings gives to everything it cannot file under Apps, Photos or Documents: caches, logs, simulator runtimes, local Time Machine snapshots, disk images, mail attachments and application support folders."}},{"@type":"Question","name":"Why is my System Data so large?","acceptedAnswer":{"@type":"Answer","text":"On a Mac used for development it is usually a handful of folders: Xcode DerivedData and archives, simulator runtimes, npm and Homebrew caches, Docker disks and downloaded models. Each regenerates on demand, and together they pass 100 GB."}},{"@type":"Question","name":"Can I delete System Data?","acceptedAnswer":{"@type":"Answer","text":"Parts of it. Caches and build folders regenerate on their own. Snapshots and device backups are a decision rather than a cleanup. System Data Unpacked labels every item and shows the command before it runs."}},{"@type":"Question","name":"How do I clear System Data on a Mac?","acceptedAnswer":{"@type":"Answer","text":"Find out what it is made of first, because it differs from Mac to Mac. System Data Unpacked lists every part with its size and a badge: delete the Safe items, which rebuild on their own, review the rest, and empty the Trash to get the space back."}},{"@type":"Question","name":"Can I free space without deleting anything?","acceptedAnswer":{"@type":"Answer","text":"Yes, for folders that are mostly read, such as SDKs, archives, old IDE versions and a project's dependencies. System Data Unpacked can shrink them with the file system compression macOS uses for its own files, often to around half their size. The files stay where they are and nothing is deleted."}},{"@type":"Question","name":"Why does it ask for Full Disk Access?","acceptedAnswer":{"@type":"Answer","text":"Most of System Data sits in folders macOS protects, and without the grant they cannot be measured. The app reads sizes and dates, not the contents of files, and never mail, messages or browsing history. It also works without the grant, with those places left out."}}]},{"@type":"SoftwareSourceCode","@id":"https://github.com/Jarvis322/macos-sysdata#code","name":"macos-sysdata","codeRepository":"https://github.com/Jarvis322/macos-sysdata","programmingLanguage":"Swift","runtimePlatform":"macOS 14 or later","license":"https://github.com/Jarvis322/macos-sysdata/blob/main/LICENSE","targetProduct":{"@id":"https://macos-sysdata.yigitech.dev/#app"},"author":{"@id":"https://yigitech.dev/#person"},"interactionStatistic":{"@type":"InteractionCounter","interactionType":"https://schema.org/LikeAction","userInteractionCount":2378}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://macos-sysdata.yigitech.dev/#website","url":"https://macos-sysdata.yigitech.dev/","name":"System Data Unpacked","inLanguage":"en","publisher":{"@id":"https://yigitech.dev/#person"}},{"@type":"Person","@id":"https://yigitech.dev/#person","name":"Yigit Can Polat","url":"https://yigitech.dev","sameAs":["https://x.com/yigitech","https://github.com/Jarvis322"]},{"@type":"SoftwareApplication","@id":"https://macos-sysdata.yigitech.dev/#app","name":"System Data Unpacked","alternateName":"macos-sysdata","description":"A free Mac app that opens macOS System Data and lets you delete it item by item, or shrink it without deleting anything, with every command shown first.","applicationCategory":"UtilitiesApplication","applicationSubCategory":"Disk cleanup","operatingSystem":"macOS 14 or later","softwareVersion":"1.14.0","url":"https://macos-sysdata.yigitech.dev/","downloadUrl":"https://github.com/Jarvis322/macos-sysdata/releases/latest/download/SystemDataUnpacked.dmg","installUrl":"https://github.com/Jarvis322/macos-sysdata/releases/latest/download/SystemDataUnpacked.dmg","releaseNotes":"https://github.com/Jarvis322/macos-sysdata/blob/main/CHANGELOG.md","softwareHelp":{"@type":"CreativeWork","url":"https://github.com/Jarvis322/macos-sysdata"},"isAccessibleForFree":true,"license":"https://github.com/Jarvis322/macos-sysdata/blob/main/LICENSE","image":"https://macos-sysdata.yigitech.dev/og.png","screenshot":{"@type":"ImageObject","url":"https://macos-sysdata.yigitech.dev/screenshot.png","width":920,"height":1280},"featureList":["Lists macOS System Data by category with real sizes","Labels every item Safe, Review or Manual","Shows every command before it runs","Shrinks folders that are only read with macOS file system compression, deleting nothing","Names every item in the delete confirmation","Frees an amount by selecting the least worrying items","Groups build output by project","Lists Ollama and Hugging Face models one by one","Optional Touch ID before a delete","Charts System Data over time"],"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@id":"https://yigitech.dev/#person"},"publisher":{"@id":"https://yigitech.dev/#person"},"sameAs":["https://github.com/Jarvis322/macos-sysdata"]},{"@type":"FAQPage","@id":"https://macos-sysdata.yigitech.dev/#faq","mainEntity":[{"@type":"Question","name":"What is System Data on a Mac?","acceptedAnswer":{"@type":"Answer","text":"System Data is the name Storage settings gives to everything it cannot file under Apps, Photos or Documents: caches, logs, simulator runtimes, local Time Machine snapshots, disk images, mail attachments and application support folders."}},{"@type":"Question","name":"Why is my System Data so large?","acceptedAnswer":{"@type":"Answer","text":"On a Mac used for development it is usually a handful of folders: Xcode DerivedData and archives, simulator runtimes, npm and Homebrew caches, Docker disks and downloaded models. Each regenerates on demand, and together they pass 100 GB."}},{"@type":"Question","name":"Can I delete System Data?","acceptedAnswer":{"@type":"Answer","text":"Parts of it. Caches and build folders regenerate on their own. Snapshots and device backups are a decision rather than a cleanup. System Data Unpacked labels every item and shows the command before it runs."}},{"@type":"Question","name":"How do I clear System Data on a Mac?","acceptedAnswer":{"@type":"Answer","text":"Find out what it is made of first, because it differs from Mac to Mac. System Data Unpacked lists every part with its size and a badge: delete the Safe items, which rebuild on their own, review the rest, and empty the Trash to get the space back."}},{"@type":"Question","name":"Can I free space without deleting anything?","acceptedAnswer":{"@type":"Answer","text":"Yes, for folders that are mostly read, such as SDKs, archives, old IDE versions and a project's dependencies. System Data Unpacked can shrink them with the file system compression macOS uses for its own files, often to around half their size. The files stay where they are and nothing is deleted."}},{"@type":"Question","name":"Why does it ask for Full Disk Access?","acceptedAnswer":{"@type":"Answer","text":"Most of System Data sits in folders macOS protects, and without the grant they cannot be measured. The app reads sizes and dates, not the contents of files, and never mail, messages or browsing history. It also works without the grant, with those places left out."}}]},{"@type":"SoftwareSourceCode","@id":"https://github.com/Jarvis322/macos-sysdata#code","name":"macos-sysdata","codeRepository":"https://github.com/Jarvis322/macos-sysdata","programmingLanguage":"Swift","runtimePlatform":"macOS 14 or later","license":"https://github.com/Jarvis322/macos-sysdata/blob/main/LICENSE","targetProduct":{"@id":"https://macos-sysdata.yigitech.dev/#app"},"author":{"@id":"https://yigitech.dev/#person"},"interactionStatistic":{"@type":"InteractionCounter","interactionType":"https://schema.org/LikeAction","userInteractionCount":2428}}]}</script>
 </head>
 <body>
 <div class="wrap">
@@ -293,8 +312,13 @@
 
   <main>
     <div class="hero">
-      <h1>macOS calls it System Data. <span class="quiet">This app opens it.</span></h1>
-      <p class="lede">Storage settings puts everything it cannot name into one grey bar. System Data Unpacked shows what is inside — simulators, Xcode builds, package caches, AI models, backups — and lets you delete it item by item, or shrink it without deleting anything, with every command shown first.</p>
+      <div class="hero-head">
+        <div>
+          <h1>macOS calls it System Data. <span class="quiet">This app opens it.</span></h1>
+          <p class="lede">Storage settings puts everything it cannot name into one grey bar. System Data Unpacked shows what is inside — simulators, Xcode builds, package caches, AI models, backups — and lets you delete it item by item, or shrink it without deleting anything, with every command shown first.</p>
+        </div>
+        <div class="hero-art" id="hero-art"></div>
+      </div>
 
       <figure class="storage" aria-labelledby="storage-caption">
         <div class="storage-head">
@@ -342,7 +366,7 @@
         </div>
         <div class="install-meta">
           <p class="fine">Free and open source. Signed and notarized by Apple. macOS 14 or later.</p>
-          <a class="stars" href="https://github.com/Jarvis322/macos-sysdata/stargazers"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.75.75 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z"/></svg><span><span id="star-count">2370+</span> stars on GitHub</span></a>
+          <a class="stars" href="https://github.com/Jarvis322/macos-sysdata/stargazers"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.75.75 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z"/></svg><span><span id="star-count">2420+</span> stars on GitHub</span></a>
         </div>
       </div>
     </div>
@@ -494,6 +518,24 @@
       });
     });
   });
+</script>
+<script type="module">
+  // The 3D figure loads after everything else, and only where it can be
+  // seen: a wide window, with WebGL. Without it the page is complete.
+  const art = document.getElementById("hero-art");
+  const wide = matchMedia("(min-width: 960px)");
+  const webgl = (() => {
+    try { return !!document.createElement("canvas").getContext("webgl2"); } catch { return false; }
+  })();
+  let started = false;
+  function start() {
+    if (started || !wide.matches || !webgl) return;
+    started = true;
+    const load = () => import("./hero-scene.js").then((scene) => scene.mount(art)).catch(() => {});
+    "requestIdleCallback" in window ? requestIdleCallback(load, { timeout: 1500 }) : setTimeout(load, 200);
+  }
+  if (document.readyState === "complete") start(); else addEventListener("load", start, { once: true });
+  wide.addEventListener("change", start);
 </script>
 </body>
 </html>
