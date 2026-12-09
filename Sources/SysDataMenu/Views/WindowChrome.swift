@@ -1,4 +1,6 @@
+import AppKit
 import Observation
+import QuartzCore
 import SwiftUI
 
 // The pieces the window is built from, so the header, the list and the footer
@@ -57,12 +59,14 @@ struct ScanButton: View {
                         .animation(.easeOut(duration: 0.3), value: progress)
                 }
                 if isScanning && !reduceMotion {
-                    TimelineView(.animation) { context in
-                        let angle = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.2) / 1.2 * 360
-                        Image(systemName: "arrow.clockwise")
-                            .font(.system(size: 10, weight: .semibold))
-                            .rotationEffect(.degrees(angle))
-                    }
+                    // Rotated on a Core Animation layer rather than a
+                    // `TimelineView(.animation)`: a timeline ticks SwiftUI's
+                    // view graph on every display frame (and spins at ~100% CPU
+                    // when the window has no display link, such as while
+                    // occluded or closed). Core Animation runs on the render
+                    // server with zero main-thread work per frame.
+                    SpinningSymbol(symbolName: "arrow.clockwise", pointSize: 10, weight: .semibold)
+                        .frame(width: 14, height: 14)
                 } else {
                     Image(systemName: "arrow.clockwise")
                         .font(.system(size: isScanning ? 10 : 13, weight: .medium))
@@ -73,6 +77,110 @@ struct ScanButton: View {
         .disabled(isScanning)
         .accessibilityLabel(isScanning ? L("Scanning") : L("Rescan"))
         .help(L("Rescan"))
+    }
+}
+
+/// An SF Symbol rotated by Core Animation, so the render server drives every
+/// frame and SwiftUI does no main-thread work while a scan runs.
+struct SpinningSymbol: NSViewRepresentable {
+    let symbolName: String
+    let pointSize: CGFloat
+    let weight: NSFont.Weight
+
+    func makeNSView(context: Context) -> SpinningSymbolView {
+        SpinningSymbolView()
+    }
+
+    func updateNSView(_ view: SpinningSymbolView, context: Context) {
+        view.configure(symbolName: symbolName, pointSize: pointSize, weight: weight)
+    }
+}
+
+/// The symbol is drawn into a sublayer this view owns. AppKit rewrites the
+/// position of a view's own layer on every layout, so rotating that layer
+/// about its centre would pull the symbol half its size towards a corner.
+final class SpinningSymbolView: NSView {
+    let symbolLayer = CALayer()
+    private var image: NSImage?
+    private static let animationKey = "spin"
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+        layer?.addSublayer(symbolLayer)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    func configure(symbolName: String, pointSize: CGFloat, weight: NSFont.Weight) {
+        image = NSImage(systemSymbolName: symbolName, accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: pointSize, weight: weight))
+        drawSymbol()
+        needsLayout = true
+    }
+
+    override func layout() {
+        super.layout()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        symbolLayer.bounds = CGRect(origin: .zero, size: image?.size ?? .zero)
+        symbolLayer.position = CGPoint(x: bounds.midX, y: bounds.midY)
+        CATransaction.commit()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        drawSymbol()
+        if window == nil {
+            symbolLayer.removeAnimation(forKey: Self.animationKey)
+        } else if symbolLayer.animation(forKey: Self.animationKey) == nil {
+            let animation = CABasicAnimation(keyPath: "transform.rotation.z")
+            animation.fromValue = 0
+            animation.toValue = -Double.pi * 2 // clockwise, as the symbol points
+            animation.duration = 1.2
+            animation.repeatCount = .infinity
+            symbolLayer.add(animation, forKey: Self.animationKey)
+        }
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        drawSymbol()
+    }
+
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        drawSymbol()
+    }
+
+    /// A layer cannot tint a template image, so the symbol is drawn in the
+    /// label colour of the current appearance and redrawn when that changes.
+    /// It is rasterised here: an NSImage drawing handler would run later,
+    /// under whatever appearance is current then.
+    private func drawSymbol() {
+        guard let image else { return }
+        let scale = window?.backingScaleFactor ?? 2
+        let size = image.size
+        guard size.width > 0, size.height > 0, let bitmap = NSBitmapImageRep(
+            bitmapDataPlanes: nil,
+            pixelsWide: Int((size.width * scale).rounded(.up)),
+            pixelsHigh: Int((size.height * scale).rounded(.up)),
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+        ) else { return }
+        bitmap.size = size
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            let rect = NSRect(origin: .zero, size: size)
+            image.draw(in: rect)
+            NSColor.tertiaryLabelColor.set()
+            rect.fill(using: .sourceIn)
+        }
+        NSGraphicsContext.restoreGraphicsState()
+        symbolLayer.contentsScale = scale
+        symbolLayer.contents = bitmap.cgImage
     }
 }
 

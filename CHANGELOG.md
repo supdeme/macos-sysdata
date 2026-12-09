@@ -5,6 +5,22 @@ What changed in each release, and where it is worth saying, why.
 Versions up to and including v0.3.7 were released under the MIT License; see
 [LICENSE](LICENSE).
 
+## v1.14.2 — 2026-12-09
+
+- **The scan arrow is back inside its ring.** v1.14.1 moved the
+  spinning arrow onto Core Animation, which drew it below and to the
+  left of the progress ring. It now turns in the middle of the ring
+  again, in the right grey for light and dark mode.
+
+## v1.14.1 — 2026-12-09
+
+- **The window no longer keeps the CPU busy while scanning.** The
+  spinning icon on the rescan button was redrawn by SwiftUI on every
+  frame, and kept the main thread near 100% when the window was hidden
+  behind others or on another Space. It now turns on Core Animation,
+  a closed window lets go of its contents, and resizing no longer
+  rebuilds the list on every pixel. Thanks to @lzuliuyun (#33).
+
 ## v1.14.0 — 2026-12-03
 
 - **Shrink is easier to find.** Shrinking a folder without deleting it
