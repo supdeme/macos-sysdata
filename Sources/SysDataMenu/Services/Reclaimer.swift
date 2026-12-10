@@ -7,6 +7,24 @@ struct NeedsAdministrator: LocalizedError {
     }
 }
 
+/// Thrown instead of running `uv cache clean` while uv is running. Tools
+/// started with uvx hold uv's cache lock for as long as they run, so the
+/// clean would wait for them (uv gives up after five minutes) and, given the
+/// lock, remove the environments they run from.
+struct UVCacheInUse: LocalizedError {
+    var errorDescription: String? {
+        L("Programs started with uvx are running and using this cache, so it was left alone. Quit them, then try again.")
+    }
+}
+
+/// Thrown instead of emptying Gradle's caches under a running daemon, whose
+/// next build would then fail on the jars it had open.
+struct GradleCacheInUse: LocalizedError {
+    var errorDescription: String? {
+        L("Gradle daemons are running and using this cache, so it was left alone. Stop them with gradle --stop, then try again.")
+    }
+}
+
 /// Executes a `ReclaimAction`. Every filesystem mutation in the app goes
 /// through here.
 enum Reclaimer {
@@ -26,11 +44,64 @@ enum Reclaimer {
     /// cannot delete is then reported instead of handed to `rm` as root,
     /// because a password dialog out of nowhere is not something those runs
     /// may cause.
+    static let uvCache = URL.home(".cache/uv")
+    static let gradleCache = URL.home(".gradle/caches")
+
+    /// What a command stopped by its timeout reports, in place of the
+    /// nothing it printed.
+    static func stopped(after limit: Duration) -> CommandResult {
+        CommandResult(
+            status: SIGTERM,
+            output: L("It was still running after %lld minutes, so it was stopped. Another program may be holding it; try again once that one has finished.",
+                      max(Int(limit.components.seconds / 60), 1))
+        )
+    }
+
+    /// Whether `action` cleans uv's cache, by `uv cache clean` or, when uv is
+    /// not on the search path, by emptying the folder itself.
+    static func touchesUVCache(_ action: ReclaimAction) -> Bool {
+        touches(uvCache, action) { executable, arguments in
+            URL(fileURLWithPath: executable).lastPathComponent == "uv" && arguments.first == "cache"
+        }
+    }
+
+    static func touchesGradleCache(_ action: ReclaimAction) -> Bool {
+        touches(gradleCache, action) { _, _ in false }
+    }
+
+    private static func touches(
+        _ cache: URL, _ action: ReclaimAction, command: (String, [String]) -> Bool
+    ) -> Bool {
+        let cachePath = cache.standardizedFileURL.path
+        switch action {
+        case .command(let executable, let arguments):
+            return command(executable, arguments)
+        case .emptyDirectories(let urls), .removePaths(let urls):
+            return urls.contains { url in
+                let path = url.standardizedFileURL.path
+                return path == cachePath || path.hasPrefix(cachePath + "/")
+            }
+        case .steps(let actions):
+            return actions.contains { touches(cache, $0, command: command) }
+        default:
+            return false
+        }
+    }
+
     @discardableResult
     static func perform(
         _ action: ReclaimAction, preferTrash: Bool = false, allowsAdministrator: Bool = true,
         commandTimeout: Duration = .seconds(600)
     ) async throws -> Bool {
+        // The scan checks for running uv processes too, but a uvx tool
+        // started since then would make the clean wait for its lock, or have
+        // its environment emptied from under it.
+        if touchesUVCache(action), await PackageProbe.runningUVProcesses() > 0 {
+            throw UVCacheInUse()
+        }
+        if touchesGradleCache(action), await PackageProbe.runningGradleDaemons() > 0 {
+            throw GradleCacheInUse()
+        }
         switch action {
         case .removePaths(let urls):
             return try await remove(urls, toTrash: preferTrash, allowsAdministrator: allowsAdministrator)
@@ -61,11 +132,7 @@ enum Reclaimer {
             let command = ([executable] + arguments).joined(separator: " ")
             let result = try await Shell.run(executable, arguments, timeout: commandTimeout)
             if result.timedOut {
-                throw CommandError(command: command, result: CommandResult(
-                    status: SIGTERM,
-                    output: L("It was still running after %lld minutes, so it was stopped. Another program may be holding it; try again once that one has finished.",
-                              Int(commandTimeout.components.seconds / 60))
-                ))
+                throw CommandError(command: command, result: Self.stopped(after: commandTimeout))
             }
             guard result.succeeded else {
                 throw CommandError(command: command, result: result)
@@ -76,7 +143,7 @@ enum Reclaimer {
             guard allowsAdministrator else { throw NeedsAdministrator() }
             let result = try await Shell.runPrivileged(script)
             guard result.succeeded else {
-                throw CommandError(command: script, result: result)
+                throw CommandError(command: script, result: result.timedOut ? Self.stopped(after: Shell.privilegedTimeout) : result)
             }
             return false
 
@@ -127,11 +194,21 @@ enum Reclaimer {
         ) else { return true }
         if !fileManager.isWritableFile(atPath: root.path) { return true }
         for case let url as URL in walk {
+            // A locked file (Finder's Locked, `chflags uchg`) sits in a
+            // writable folder yet stops `removeItem` halfway through the tree.
+            if isLocked(url) { return true }
             let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
             guard values?.isDirectory == true, values?.isSymbolicLink != true else { continue }
             if !fileManager.isWritableFile(atPath: url.path) { return true }
         }
         return false
+    }
+
+    private static func isLocked(_ url: URL) -> Bool {
+        var info = stat()
+        guard lstat(url.path, &info) == 0 else { return false }
+        let locks = UInt32(UF_IMMUTABLE | UF_APPEND | SF_IMMUTABLE | SF_APPEND)
+        return info.st_flags & locks != 0
     }
 
     private static func isSymlink(_ url: URL) -> Bool {
@@ -176,7 +253,7 @@ enum Reclaimer {
         let script = "rm -rf " + needsRoot.map { Shell.shellQuote($0.path) }.joined(separator: " ")
         let result = try await Shell.runPrivileged(script)
         guard result.succeeded else {
-            throw CommandError(command: script, result: result)
+            throw CommandError(command: script, result: result.timedOut ? stopped(after: Shell.privilegedTimeout) : result)
         }
         return trashed
     }

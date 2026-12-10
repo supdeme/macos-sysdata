@@ -117,6 +117,7 @@
 "Freed %@ automatically" = "%@ 자동으로 확보했습니다";
 "Freed, by day" = "일별 확보량";
 "Frees about %@. " = "약 %@ 확보됩니다. ";
+"Gradle daemons are running and using this cache, so it was left alone. Stop them with gradle --stop, then try again." = "Gradle 데몬이 실행 중이며 이 캐시를 사용하고 있어 건드리지 않았습니다. gradle --stop으로 중지한 후 다시 시도하세요.";
 "Grant Full Disk Access once" = "전체 디스크 접근 권한을 한 번 허용";
 "Grew most" = "가장 많이 늘어남";
 "Group by" = "그룹";
@@ -182,6 +183,7 @@
 "Over time" = "시간 흐름";
 "Package managers" = "패키지 관리자";
 "Plan to free %@" = "%@ 확보 계획";
+"Programs started with uvx are running and using this cache, so it was left alone. Quit them, then try again." = "uvx로 시작한 프로그램이 실행 중이며 이 캐시를 사용하고 있어 건드리지 않았습니다. 해당 프로그램을 종료한 후 다시 시도하세요.";
 "Project build folders" = "프로젝트 빌드 폴더";
 "Project deleted" = "프로젝트 삭제됨";
 "Purgeable is what macOS estimates it could give back if it had to: caches and local snapshots. It is an estimate, not space you can count on — it moves on its own, and writing a file does not spend it. The items below are the ones you can actually free." = "제거 가능 공간은 macOS가 필요할 때 돌려줄 수 있다고 추정하는 캐시와 로컬 스냅샷의 용량입니다. 이는 추정치일 뿐 확실히 믿을 수 있는 공간이 아니며, 저절로 변동하고 파일을 저장한다고 해서 줄어들지도 않습니다. 아래 항목이 실제로 확보할 수 있는 공간입니다.";

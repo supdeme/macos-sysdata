@@ -50,7 +50,7 @@ enum Safety: Sendable {
     }
 }
 
-enum ReclaimAction: Sendable {
+enum ReclaimAction: Sendable, Equatable {
     case removePaths([URL])
     case emptyDirectories([URL])
     case pruneOlderThan(URL, days: Int)
@@ -158,7 +158,10 @@ enum ReclaimAction: Sendable {
     }
 }
 
-struct StorageItem: Identifiable, Sendable {
+/// Equatable over every field: rows compare items to skip redraws, and a row
+/// kept because its size and name matched held on to the old item's paths
+/// in the closures its Delete, Reveal and Shrink buttons run.
+struct StorageItem: Identifiable, Sendable, Equatable {
     let id: String
     let category: StorageCategory
     let name: String
@@ -230,8 +233,12 @@ struct StorageItem: Identifiable, Sendable {
 
     /// Whole days since anything inside changed.
     var idleDays: Int? {
+        idleDays(relativeTo: .now)
+    }
+
+    func idleDays(relativeTo now: Date) -> Int? {
         guard let lastModified else { return nil }
-        return Calendar.current.dateComponents([.day], from: lastModified, to: .now).day.map { max($0, 0) }
+        return Calendar.current.dateComponents([.day], from: lastModified, to: now).day.map { max($0, 0) }
     }
 
     /// Short "untouched for" phrase, or nil when the item is too recent to be

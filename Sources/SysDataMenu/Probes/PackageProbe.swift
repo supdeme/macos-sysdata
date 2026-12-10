@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 /// Download caches of every package manager found on the machine. Each one is
@@ -53,12 +54,21 @@ struct PackageProbe: StorageProbe {
         // it leaves the store on disk, and from then on nothing references it
         // and nothing reports it.
         if let pnpm = Shell.which("pnpm") {
-            if let result = try? await Shell.run(pnpm, ["store", "path"], mergeStderr: false, timeout: Shell.probeTimeout),
-               result.succeeded {
-                let path = result.output.trimmingCharacters(in: .whitespacesAndNewlines)
-                caches.append(Cache(id: "pnpm", name: "pnpm store", url: URL(fileURLWithPath: path),
-                                    tool: "pnpm", arguments: ["store", "prune"],
-                                    detail: "Unreferenced packages in the content-addressable store."))
+            if let data = await ScanCache.shared.coalescedCommand(
+                key: "\(pnpm)\u{0}store\u{0}path",
+                run: {
+                    guard let result = try? await Shell.run(pnpm, ["store", "path"], mergeStderr: false, timeout: Shell.probeTimeout),
+                          result.succeeded else { return nil }
+                    return result.output.data(using: .utf8)
+                }
+            ),
+               let output = String(data: data, encoding: .utf8) {
+                let path = output.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !path.isEmpty {
+                    caches.append(Cache(id: "pnpm", name: "pnpm store", url: URL(fileURLWithPath: path),
+                                        tool: "pnpm", arguments: ["store", "prune"],
+                                        detail: "Unreferenced packages in the content-addressable store."))
+                }
             }
             // pnpm is here but would not answer. Its store is wherever it was
             // configured, and guessing a default path would be reporting a
@@ -87,12 +97,23 @@ struct PackageProbe: StorageProbe {
             caches[index].detail = "\(running) running, such as tools started with uvx. They hold this cache: cleaning it would wait for them and remove the environments they run from. Quit them first."
         }
 
+        // A Gradle daemon stays up for hours after a build and reads its jars
+        // and transforms from this cache; emptied under it, the next build
+        // fails until the daemon is stopped.
+        let runningGradle = await Self.runningGradleDaemons()
+        if runningGradle > 0, let index = caches.firstIndex(where: { $0.id == "gradle" }) {
+            caches[index].safety = .manual
+            caches[index].detail = "Gradle daemons are running and read from this cache. Stop them with gradle --stop, then delete it."
+        }
+
         // Measured together with the Homebrew prefixes below; one after
         // another, this was the slowest probe of the scan.
         async let cacheItems = ProbeSupport.items(for: caches) { cache in
             let action: ReclaimAction
             if cache.id == "uv", runningUV > 0 {
                 action = .manual("# Quit the programs started with uvx first, then:\nuv cache clean")
+            } else if cache.id == "gradle", runningGradle > 0 {
+                action = .manual("gradle --stop\nrm -rf ~/.gradle/caches")
             } else if let tool = cache.tool, let executable = Shell.which(tool) {
                 action = .command(executable: executable, arguments: cache.arguments)
             } else {
@@ -123,13 +144,17 @@ struct PackageProbe: StorageProbe {
         return items.sorted { ($0.sizeBytes ?? 0) > ($1.sizeBytes ?? 0) }
     }
 
-    /// How many `uv` processes are running now. Zero when `pgrep` finds none
-    /// or cannot answer.
+    /// How many `uv` processes are running now.
     static func runningUVProcesses() async -> Int {
-        guard let result = try? await Shell.run(
-            "/usr/bin/pgrep", ["-x", "uv"], mergeStderr: false, timeout: Shell.probeTimeout
-        ), result.succeeded else { return 0 }
-        return result.output.split(whereSeparator: \.isNewline).count
+        RunningProcesses.count { name, _ in name == "uv" }
+    }
+
+    /// How many Gradle daemons are running now. They are Java processes, told
+    /// apart by the daemon's main class on their command line.
+    static func runningGradleDaemons() async -> Int {
+        RunningProcesses.count { name, arguments in
+            name == "java" && arguments().contains("org.gradle.launcher.daemon")
+        }
     }
 
     /// pnpm's default store directories, in the order pnpm itself prefers them.

@@ -117,6 +117,7 @@
 "Freed %@ automatically" = "Автоматически освобождено %@";
 "Freed, by day" = "Освобождено по дням";
 "Frees about %@. " = "Освобождает около %@. ";
+"Gradle daemons are running and using this cache, so it was left alone. Stop them with gradle --stop, then try again." = "Запущены демоны Gradle, и они используют этот кэш, поэтому он не тронут. Остановите их командой gradle --stop и повторите попытку.";
 "Grant Full Disk Access once" = "Предоставьте полный доступ к диску один раз";
 "Grew most" = "Выросло больше всего";
 "Group by" = "Группировать";
@@ -182,6 +183,7 @@
 "Over time" = "Со временем";
 "Package managers" = "Менеджеры пакетов";
 "Plan to free %@" = "План освобождения %@";
+"Programs started with uvx are running and using this cache, so it was left alone. Quit them, then try again." = "Запущены программы, открытые через uvx, и они используют этот кэш, поэтому он не тронут. Закройте их и повторите попытку.";
 "Project build folders" = "Папки сборки проектов";
 "Project deleted" = "Проект удалён";
 "Purgeable is what macOS estimates it could give back if it had to: caches and local snapshots. It is an estimate, not space you can count on — it moves on its own, and writing a file does not spend it. The items below are the ones you can actually free." = "Вытесняемые данные — это то, что, по оценке macOS, можно освободить при необходимости: кэши и локальные снимки. Это лишь оценка, а не место, на которое можно рассчитывать, — оно меняется само по себе, и запись файла его не расходует. Ниже перечислены объекты, которые можно освободить на самом деле.";
