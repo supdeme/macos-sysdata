@@ -196,8 +196,7 @@ struct MenuView: View {
                 ProgressView().controlSize(.small)
             } else if updates.newVersionImage != nil {
                 Button(L("Update")) { Task { await updates.install() } }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
+                    .buttonStyle(PanelButtonStyle(kind: .primary, compact: true))
             } else {
                 // No image on the release: nothing to install, so the release
                 // page is the only honest offer.
@@ -219,12 +218,10 @@ struct MenuView: View {
                        model.freeBytes.byteString, model.safeAutoBytes.byteString)
         ) {
             if model.pendingItemIDs.isEmpty {
-                Button(L("Free %@", model.safeAutoBytes.byteString)) {
+                ProminentButton(title: L("Free %@", model.safeAutoBytes.byteString), tint: .orange) {
                     Task { await model.reclaimSafeNow() }
                 }
                 .controlSize(.small)
-                .buttonStyle(.borderedProminent)
-                .tint(.orange)
             } else {
                 ProgressView().controlSize(.small)
             }
@@ -374,7 +371,7 @@ struct MenuView: View {
                 if !model.visibleItems.isEmpty {
                     Text(model.measuredBytes.byteString)
                         .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.readableSecondary)
                         .monospacedDigit()
                         .contentTransition(.numericText(value: Double(model.measuredBytes)))
                 }
@@ -432,7 +429,7 @@ struct MenuView: View {
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.readableSecondary)
                 TextField(L("Filter"), text: $model.filterText)
                     .textFieldStyle(.plain)
                     .font(.callout)
@@ -443,7 +440,7 @@ struct MenuView: View {
                         model.filterText = ""
                     } label: {
                         Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.readableSecondary)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(L("Clear"))
@@ -485,9 +482,9 @@ struct MenuView: View {
                 Spacer()
                 Image(systemName: "magnifyingglass")
                     .font(.largeTitle)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.readableSecondary)
                 Text(L("No item matches"))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.readableSecondary)
                 Button(L("Clear")) {
                     model.filterText = ""
                     model.showsOnlyShrinkable = false
@@ -502,13 +499,13 @@ struct MenuView: View {
                 if model.isScanning {
                     ProgressView()
                     Text(L("Measuring…"))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.readableSecondary)
                 } else {
                     Image(systemName: "checkmark.circle")
                         .font(.largeTitle)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.readableSecondary)
                     Text(L("Nothing to reclaim"))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.readableSecondary)
                 }
                 Spacer()
             }
@@ -639,9 +636,9 @@ struct MenuView: View {
                 Spacer()
                 Image(systemName: "folder")
                     .font(.largeTitle)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.readableSecondary)
                 Text(model.isScanning ? L("Measuring…") : L("No project build output found"))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.readableSecondary)
                 Spacer()
             }
             .frame(maxWidth: .infinity)
@@ -684,7 +681,7 @@ struct MenuView: View {
         return HStack(alignment: .firstTextBaseline) {
             Text(parts.joined(separator: " · "))
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.readableSecondary)
                 .monospacedDigit()
             Spacer(minLength: 8)
             Button {
@@ -917,7 +914,7 @@ struct MenuView: View {
     private func feedbackRow(_ message: String, symbol: String, tint: Color, dismiss: @escaping () -> Void) -> some View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: symbol)
-                .foregroundStyle(tint)
+                .foregroundStyle(tint.readable)
                 .accessibilityHidden(true)
             if message.count > 280 || message.split(whereSeparator: \.isNewline).count > 4 {
                 ScrollView { feedbackText(message) }
@@ -930,7 +927,7 @@ struct MenuView: View {
                     .font(.caption.weight(.semibold))
             }
             .buttonStyle(.borderless)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.readableSecondary)
             .accessibilityLabel(L("Dismiss"))
         }
         .padding(.horizontal, 10)
@@ -995,7 +992,7 @@ private struct HeaderStatus: View {
         if model.isScanning || model.visibleItems.isEmpty {
             Text(subtitle)
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.readableSecondary)
                 .monospacedDigit()
                 .help(L("Free space on the startup disk."))
         }
@@ -1063,6 +1060,8 @@ private struct HeaderCollapseButton: View {
 private struct OverviewCardSection: View {
     let model: ScanModel
     let freedFlash: Int64?
+    /// The person folded the card, whatever is open in the list.
+    @AppStorage("foldsOverview") private var foldsOverview = false
 
     private var pulseText: String {
         let size = model.measuredBytes.byteString
@@ -1090,7 +1089,11 @@ private struct OverviewCardSection: View {
             justFreed: freedFlash,
             trend: model.keepsHistory ? model.history.scans.suffix(30).map(\.totalBytes) : [],
             animatesUpdates: !model.isScanning,
-            isCompact: !model.areAllListedCategoriesCollapsed
+            isCompact: foldsOverview || !model.areAllListedCategoriesCollapsed,
+            // An open category folds the card by itself, so there is nothing
+            // to unfold until the categories are closed.
+            canFold: model.areAllListedCategoriesCollapsed,
+            onFold: { foldsOverview.toggle() }
         )
         .equatable()
     }
@@ -1230,7 +1233,7 @@ private struct CategoryCardView: View, Equatable {
                 Text(verbatim: "+" + growth.byteString)
                     .font(.caption2.weight(.semibold))
                     .monospacedDigit()
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Color.orange.readable)
                     .help(L("%@ grew %@ beyond its recent size.", category.title, growth.byteString))
             }
         }
@@ -1317,7 +1320,7 @@ private struct CategoryHeaderView: View {
             Button(action: toggleCollapse) {
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.readableSecondary)
                     .rotationEffect(.degrees(isCollapsed ? 0 : 90))
                     .frame(width: 10, height: 18)
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: isCollapsed)
@@ -1355,14 +1358,14 @@ private struct CategoryHeaderView: View {
                 }
                 .buttonStyle(.plain)
                 .font(.caption)
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(Color.accentColor.readable)
                 .help(L("Select the build folders of projects whose own files nobody has changed in this long. Each is recreated by its build or install command."))
             }
             Spacer()
             Text(isUnmeasurable ? "—" : total.byteString)
                 .fontWeight(.semibold)
                 .monospacedDigit()
-                .foregroundStyle(isUnmeasurable ? .secondary : .primary)
+                .foregroundStyle(isUnmeasurable ? .readableSecondary : .primary)
                 .contentTransition(.numericText(value: Double(total)))
         }
     }
@@ -1420,7 +1423,7 @@ private struct FooterSection: View {
                     Label(L("Reclaimed this session: %@", model.reclaimedBytes.byteString),
                           systemImage: "sparkles")
                         .font(.caption)
-                        .foregroundStyle(.green)
+                        .foregroundStyle(Color.green.readable)
                         .monospacedDigit()
                         .contentTransition(.numericText(value: Double(model.reclaimedBytes)))
                         .symbolEffect(.bounce, value: model.reclaimedBytes)
@@ -1462,11 +1465,11 @@ private struct FooterSection: View {
                     // keeps a part of it.
                     Text(L("selected · often about half after Shrink"))
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.readableSecondary)
                 } else if !listsByProject, model.selectedOffScreenCount > 0 {
                     Text(L("%lld not on screen", model.selectedOffScreenCount))
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.readableSecondary)
                         .monospacedDigit()
                 }
             }
@@ -1517,7 +1520,7 @@ private struct FooterSection: View {
     private func feedbackRow(_ message: String, symbol: String, tint: Color, dismiss: @escaping () -> Void) -> some View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: symbol)
-                .foregroundStyle(tint)
+                .foregroundStyle(tint.readable)
                 .accessibilityHidden(true)
             if message.count > 280 || message.split(whereSeparator: \.isNewline).count > 4 {
                 ScrollView { feedbackText(message) }
@@ -1530,7 +1533,7 @@ private struct FooterSection: View {
                     .font(.caption.weight(.semibold))
             }
             .buttonStyle(.borderless)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.readableSecondary)
             .accessibilityLabel(L("Dismiss"))
         }
         .padding(.horizontal, 10)
@@ -1559,26 +1562,7 @@ private struct FooterSection: View {
             .background(.quaternary, in: Capsule())
         }
         .buttonStyle(.plain)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(.readableSecondary)
         .accessibilityLabel(L("Open x.com/yigitech"))
-    }
-}
-
-/// Fixed for the popover, floored for the window.
-private struct PanelSize: ViewModifier {
-    let presentation: MenuView.Presentation
-
-    func body(content: Content) -> some View {
-        switch presentation {
-        case .menuBar: content.frame(width: 460, height: 640)
-        case .window:
-            // The header sits under the transparent title bar on its own
-            // padding. Whether the title bar also counts as safe area depends
-            // on the macOS and SDK the app meets, and on macOS 27 the two
-            // added up to an empty band above the title.
-            content
-                .frame(minWidth: 460, minHeight: 520)
-                .ignoresSafeArea(.container, edges: .top)
-        }
     }
 }

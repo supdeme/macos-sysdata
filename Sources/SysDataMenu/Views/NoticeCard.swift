@@ -19,7 +19,7 @@ struct NoticeCard<Trailing: View>: View {
                 if let message {
                     Text(message)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.readableSecondary)
                         .monospacedDigit()
                         .fixedSize(horizontal: false, vertical: true)
                 }
