@@ -185,6 +185,9 @@ struct DiskOverview: View, Equatable {
                 Text(L("safe to free now"))
                     .font(.system(size: 9))
                     .foregroundStyle(.readableSecondary)
+                    // Too long for one line in some languages.
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.85)
                     .multilineTextAlignment(.center)
             }
             .lineLimit(1)
@@ -259,7 +262,8 @@ struct DiskOverview: View, Equatable {
 
     private func actions(planTitle: Bool) -> some View {
         HStack(spacing: 8) {
-            ProminentButton(title: allSafeSelected ? L("Deselect safe") : L("Select safe"), tint: .green, action: onSelectSafe)
+            Button(allSafeSelected ? L("Deselect safe") : L("Select safe"), action: onSelectSafe)
+                .buttonStyle(PanelButtonStyle(kind: .tinted(.green), compact: true))
                 .disabled(!canSelectSafe)
                 .help(L("Select every item that is regenerated automatically"))
             Menu {
